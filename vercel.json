@@ -13,7 +13,7 @@
   "functions": {
     "api/*.py": {
       "maxDuration": 30,
-      "includeFiles": "docx_engine.py,static/assets/logo-upi.png"
+      "includeFiles": "{docx_engine.py,static/assets/logo-upi.png}"
     }
   }
 }

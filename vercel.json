@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/export-docx", "destination": "/api/export-docx.py" },
+    { "source": "/api/doi", "destination": "/api/doi.py" },
+    { "source": "/api/config", "destination": "/api/config.py" },
+    { "source": "/api/health", "destination": "/api/health.py" },
+    { "source": "/css/(.*)", "destination": "/static/css/$1" },
+    { "source": "/js/(.*)", "destination": "/static/js/$1" },
+    { "source": "/assets/(.*)", "destination": "/static/assets/$1" },
+    { "source": "/(.*)", "destination": "/static/index.html" }
+  ],
+  "functions": {
+    "api/*.py": {
+      "maxDuration": 30,
+      "includeFiles": "docx_engine.py,static/assets/logo-upi.png"
+    }
+  }
+}

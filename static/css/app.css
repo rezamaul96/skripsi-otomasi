@@ -1,0 +1,199 @@
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* A4 Paper Simulation */
+.a4-canvas {
+  background: #e2e8f0;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.a4-sheet {
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #ffffff;
+  color: #000000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+  position: relative;
+  margin: 0 auto 24px auto;
+  box-sizing: border-box;
+  transform-origin: top center;
+}
+
+.a4-sheet p.body-para-cont {
+  text-align: justify;
+  text-indent: 0;
+  margin: 0 0 4pt 0;
+}
+
+.a4-sheet .a4-page-num-bottom {
+  position: absolute;
+  bottom: 15mm;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11pt;
+  font-family: 'Times New Roman', Times, serif;
+  color: #000;
+}
+
+.a4-sheet .a4-page-num-top-right {
+  position: absolute;
+  top: 15mm;
+  right: 30mm;
+  font-size: 11pt;
+  font-family: 'Times New Roman', Times, serif;
+  color: #000;
+}
+
+.a4-sheet p.body-para {
+  text-align: justify;
+  text-indent: 1.25cm;
+  margin: 0 0 4pt 0;
+}
+
+.a4-sheet p.para-split-end {
+  text-align-last: justify;
+  margin-bottom: 0;
+}
+
+.a4-sheet .list-row {
+  display: flex;
+  align-items: flex-start;
+  text-align: justify;
+  margin: 0 0 3pt 0;
+}
+
+.a4-sheet .list-row .list-marker {
+  width: 0.75cm;
+  flex-shrink: 0;
+  text-align: left;
+}
+
+.a4-sheet .list-row .list-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.a4-sheet p.long-quote {
+  text-align: justify;
+  line-height: 1.0;
+  margin: 8pt 0 8pt 1.25cm;
+}
+
+.a4-sheet p.bib-entry {
+  text-align: justify;
+  line-height: 1.0;
+  padding-left: 1.25cm;
+  text-indent: -1.25cm;
+  margin: 0 0 8pt 0;
+}
+
+.a4-sheet table.academic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11pt;
+  line-height: 1.15;
+  margin: 6pt 0 12pt 0;
+}
+
+.a4-sheet table.academic-table thead th {
+  border-top: 1.2pt solid #000;
+  border-bottom: 1.2pt solid #000;
+  padding: 5pt 6pt;
+  font-weight: 700;
+  text-align: center;
+}
+
+.a4-sheet table.academic-table tbody td {
+  border-bottom: 0.5pt solid #cbd5e1;
+  padding: 4pt 6pt;
+  vertical-align: top;
+}
+
+.a4-sheet table.academic-table tbody tr:last-child td {
+  border-bottom: 1.2pt solid #000;
+}
+
+.a4-sheet .heading-1 {
+  font-size: 14pt;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  margin: 0 0 16pt 0;
+  text-transform: uppercase;
+}
+
+.a4-sheet .heading-2 {
+  font-size: 12pt;
+  font-weight: 700;
+  text-align: left;
+  margin: 12pt 0 4pt 0;
+}
+
+.a4-sheet .heading-3 {
+  font-size: 12pt;
+  font-weight: 700;
+  text-align: left;
+  margin: 10pt 0 4pt 0;
+}
+
+.a4-sheet .heading-4 {
+  font-size: 12pt;
+  font-weight: 700;
+  font-style: italic;
+  text-align: left;
+  margin: 8pt 0 4pt 0;
+}
+
+/* Print-Ready PDF Mode */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #print-preview-area,
+  #print-preview-area * {
+    visibility: visible;
+  }
+  #print-preview-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .a4-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    transform: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+}

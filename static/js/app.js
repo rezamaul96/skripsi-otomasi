@@ -355,7 +355,7 @@ function renderDashboard() {
           <div class="flex items-center gap-3">
             <img src="/assets/logo-upi.png" alt="UPI" class="w-9 h-9 object-contain" />
             <div>
-              <div class="font-extrabold text-lg tracking-tight text-slate-900">SkripsiFormat <span class="text-indigo-600">UPI 2024</span></div>
+              <div class="font-extrabold text-lg tracking-tight text-slate-900">LayOutin.id </div>
               <div class="text-xs text-slate-500">Auto-Formatter Skripsi, Heading, Daftar Pustaka APA & Export .docx Asli</div>
             </div>
           </div>

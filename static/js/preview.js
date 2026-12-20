@@ -147,19 +147,39 @@ function buildBlockElements(blocks, chapNum, counters, xrefMap, refMap, citedSee
         });
       }
     } else if (blk.type === 'list') {
-      // Emit each list item individually so lists flow naturally across pages
-      // and align flush-left (0cm) with hanging indent (0.75cm) matching standard UPI thesis format!
-      const ordered = blk.listStyle !== 'unordered';
+      // Emit each list item individually (plus optional explanation paragraphs beneath each number)
+      // aligned flush-left (0cm) with hanging indent (0.75cm) matching standard UPI thesis format!
+      const listStyle = blk.listStyle || 'ordered';
+      const startNum = Math.max(1, Number(blk.listStart) || 1);
       let itemNo = 0;
       for (const rawItem of blk.listItems || []) {
-        if (!rawItem.trim()) continue;
+        const textVal = (typeof rawItem === 'string' ? rawItem : rawItem?.text || '').trim();
+        const detailVal = (typeof rawItem === 'string' ? '' : rawItem?.detail || '').trim();
+        if (!textVal && !detailVal) continue;
         itemNo += 1;
-        const marker = ordered ? `${itemNo}.` : '•';
-        const itemHtml = renderRichHtml(rawItem.trim(), xrefMap, refMap, citedSeen, autoItalic, customForeign);
+        const idxNum = startNum + itemNo - 1;
+        const marker =
+          listStyle === 'unordered'
+            ? '•'
+            : listStyle === 'alpha'
+            ? `${String.fromCharCode(97 + ((idxNum - 1) % 26))}.`
+            : `${idxNum}.`;
+        const itemHtml = renderRichHtml(textVal, xrefMap, refMap, citedSeen, autoItalic, customForeign);
         els.push({
           kind: 'html',
           html: `<div class="list-row" style="line-height:${bodyLine}"><div class="list-marker">${marker}</div><div class="list-body">${itemHtml}</div></div>`,
         });
+        if (detailVal) {
+          for (const dPara of detailVal.split(/\n+/)) {
+            if (!dPara.trim()) continue;
+            els.push({
+              kind: 'para',
+              rawHtml: renderRichHtml(dPara.trim(), xrefMap, refMap, citedSeen, autoItalic, customForeign),
+              lineHeight: bodyLine,
+              cls: 'list-detail-para',
+            });
+          }
+        }
       }
     } else if (blk.type === 'table') {
       counters.tbl += 1;

@@ -214,7 +214,13 @@ function humanizeLegacyTokensInProject(project) {
   const cleanBlocks = (blocks) => {
     for (const b of blocks || []) {
       if (b.text) b.text = cleanStr(b.text);
-      if (b.listItems) b.listItems = b.listItems.map(cleanStr);
+      if (b.listItems) {
+        b.listItems = b.listItems.map((it) =>
+          typeof it === 'string'
+            ? cleanStr(it)
+            : { ...it, text: cleanStr(it?.text || ''), detail: cleanStr(it?.detail || '') }
+        );
+      }
     }
   };
 
@@ -1445,7 +1451,7 @@ function bindWorkspaceEvents() {
         const t = btn.dataset.addBlk;
         const nb = { id: uid('blk'), type: t };
         if (t === 'paragraph' || t === 'blockquote') nb.text = '';
-        else if (t === 'list') { nb.listStyle = 'ordered'; nb.listItems = ['']; }
+        else if (t === 'list') { nb.listStyle = 'ordered'; nb.listStart = 1; nb.listItems = [{ text: '', detail: '', showDetail: false }]; }
         else if (t === 'table') nb.tableData = { caption: 'Judul Tabel', headers: ['No', 'Aspek', 'Keterangan'], rows: [['1', '', '']] };
         else if (t === 'figure') nb.figureData = { caption: 'Keterangan Gambar', source: '', imageDataUrl: '', widthPercent: 80 };
         else if (t === 'equation') nb.equationLatex = '\\bar{x} = \\frac{\\sum x_i}{n}';
@@ -1511,16 +1517,90 @@ function bindWorkspaceEvents() {
       btn.onclick = () => openInsertXrefModal(btn.dataset.openXref);
     });
 
+    const ensureNormalizedListItems = (blk) => {
+      if (!Array.isArray(blk.listItems) || !blk.listItems.length) {
+        blk.listItems = [{ text: '', detail: '', showDetail: false }];
+        return blk.listItems;
+      }
+      blk.listItems = blk.listItems.map((it) =>
+        typeof it === 'string'
+          ? { text: it, detail: '', showDetail: false }
+          : { text: it?.text || '', detail: it?.detail || '', showDetail: Boolean(it?.showDetail || (it?.detail && it.detail.trim())) }
+      );
+      return blk.listItems;
+    };
+
     document.querySelectorAll('[data-blk-liststyle]').forEach((sel) => {
       sel.onchange = () => {
         const blk = blocks.find((b) => b.id === sel.dataset.blkListstyle);
-        if (blk) { blk.listStyle = sel.value; scheduleSave(); }
+        if (blk) { blk.listStyle = sel.value; scheduleSave(); render(); }
       };
     });
-    document.querySelectorAll('[data-blk-listitems]').forEach((ta) => {
+    document.querySelectorAll('[data-blk-liststart]').forEach((inp) => {
+      inp.oninput = () => {
+        const blk = blocks.find((b) => b.id === inp.dataset.blkListstart);
+        if (blk) { blk.listStart = Math.max(1, Number(inp.value) || 1); scheduleSave(); }
+      };
+      inp.onchange = () => render();
+    });
+    document.querySelectorAll('[data-list-item-text]').forEach((inp) => {
+      inp.oninput = () => {
+        const [bid, idxStr] = inp.dataset.listItemText.split(':');
+        const blk = blocks.find((b) => b.id === bid);
+        if (!blk) return;
+        const items = ensureNormalizedListItems(blk);
+        const idx = Number(idxStr);
+        if (items[idx]) { items[idx].text = inp.value; scheduleSave(); }
+      };
+    });
+    document.querySelectorAll('[data-list-item-detail]').forEach((ta) => {
       ta.oninput = () => {
-        const blk = blocks.find((b) => b.id === ta.dataset.blkListitems);
-        if (blk) { blk.listItems = ta.value.split('\n'); scheduleSave(); }
+        const [bid, idxStr] = ta.dataset.listItemDetail.split(':');
+        const blk = blocks.find((b) => b.id === bid);
+        if (!blk) return;
+        const items = ensureNormalizedListItems(blk);
+        const idx = Number(idxStr);
+        if (items[idx]) { items[idx].detail = ta.value; items[idx].showDetail = true; scheduleSave(); }
+      };
+    });
+    document.querySelectorAll('[data-list-toggle-detail]').forEach((btn) => {
+      btn.onclick = () => {
+        const [bid, idxStr] = btn.dataset.listToggleDetail.split(':');
+        const blk = blocks.find((b) => b.id === bid);
+        if (!blk) return;
+        const items = ensureNormalizedListItems(blk);
+        const idx = Number(idxStr);
+        if (!items[idx]) return;
+        if (items[idx].showDetail || (items[idx].detail && items[idx].detail.trim())) {
+          items[idx].showDetail = false;
+          items[idx].detail = '';
+        } else {
+          items[idx].showDetail = true;
+        }
+        scheduleSave();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-list-add-item]').forEach((btn) => {
+      btn.onclick = () => {
+        const blk = blocks.find((b) => b.id === btn.dataset.listAddItem);
+        if (!blk) return;
+        const items = ensureNormalizedListItems(blk);
+        items.push({ text: '', detail: '', showDetail: false });
+        scheduleSave();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-list-del-item]').forEach((btn) => {
+      btn.onclick = () => {
+        const [bid, idxStr] = btn.dataset.listDelItem.split(':');
+        const blk = blocks.find((b) => b.id === bid);
+        if (!blk) return;
+        const items = ensureNormalizedListItems(blk);
+        if (items.length <= 1) return;
+        items.splice(Number(idxStr), 1);
+        scheduleSave();
+        render();
       };
     });
 
@@ -1573,8 +1653,39 @@ function bindWorkspaceEvents() {
       btn.onclick = () => {
         const [bid, ri] = btn.dataset.tblDelrow.split(':');
         const blk = blocks.find((b) => b.id === bid);
-        if (!blk) return;
+        if (!blk || (blk.tableData.rows || []).length <= 1) return;
         blk.tableData.rows.splice(Number(ri), 1);
+        scheduleSave();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-tbl-delrow-last]').forEach((btn) => {
+      btn.onclick = () => {
+        const blk = blocks.find((b) => b.id === btn.dataset.tblDelrowLast);
+        if (!blk || (blk.tableData.rows || []).length <= 1) return;
+        blk.tableData.rows.pop();
+        scheduleSave();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-tbl-delcol]').forEach((btn) => {
+      btn.onclick = () => {
+        const [bid, ciStr] = btn.dataset.tblDelcol.split(':');
+        const blk = blocks.find((b) => b.id === bid);
+        if (!blk || (blk.tableData.headers || []).length <= 1) return;
+        const ci = Number(ciStr);
+        blk.tableData.headers.splice(ci, 1);
+        (blk.tableData.rows || []).forEach((r) => r.splice(ci, 1));
+        scheduleSave();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-tbl-delcol-last]').forEach((btn) => {
+      btn.onclick = () => {
+        const blk = blocks.find((b) => b.id === btn.dataset.tblDelcolLast);
+        if (!blk || (blk.tableData.headers || []).length <= 1) return;
+        blk.tableData.headers.pop();
+        (blk.tableData.rows || []).forEach((r) => r.pop());
         scheduleSave();
         render();
       };

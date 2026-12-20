@@ -776,14 +776,32 @@ class DocxBuilder:
                     )
             elif btype == "list":
                 items = blk.get("listItems") or []
-                ordered = blk.get("listStyle", "ordered") == "ordered"
-                for idx, item in enumerate(items):
-                    if not (item or "").strip():
+                list_style = blk.get("listStyle", "ordered")
+                try:
+                    start_num = max(1, int(blk.get("listStart") or 1))
+                except (ValueError, TypeError):
+                    start_num = 1
+                item_no = 0
+                for raw_item in items:
+                    if isinstance(raw_item, dict):
+                        text_val = (raw_item.get("text") or "").strip()
+                        detail_val = (raw_item.get("detail") or "").strip()
+                    else:
+                        text_val = (str(raw_item) if raw_item is not None else "").strip()
+                        detail_val = ""
+                    if not text_val and not detail_val:
                         continue
-                    prefix = f"{idx + 1}." if ordered else "•"
+                    item_no += 1
+                    idx_num = start_num + item_no - 1
+                    if list_style == "unordered":
+                        prefix = "•"
+                    elif list_style == "alpha":
+                        prefix = f"{chr(97 + ((idx_num - 1) % 26))}."
+                    else:
+                        prefix = f"{idx_num}."
                     out.append(
                         xml_paragraph(
-                            xml_run(prefix, self.font, self.body_sz) + "<w:r><w:tab/></w:r>" + self.render_rich_runs(item.strip()),
+                            xml_run(prefix, self.font, self.body_sz) + "<w:r><w:tab/></w:r>" + self.render_rich_runs(text_val),
                             style="Normal",
                             jc="both",
                             line=self.body_line,
@@ -791,6 +809,20 @@ class DocxBuilder:
                             hanging_twips=cm_to_twips(0.75),
                         )
                     )
+                    if detail_val:
+                        for d_line in detail_val.splitlines():
+                            d_line = d_line.strip()
+                            if not d_line:
+                                continue
+                            out.append(
+                                xml_paragraph(
+                                    self.render_rich_runs(d_line),
+                                    style="Normal",
+                                    jc="both",
+                                    line=self.body_line,
+                                    left_twips=cm_to_twips(0.75),
+                                )
+                            )
             elif btype == "table":
                 td = blk.get("tableData") or {}
                 tbl_counter[0] += 1

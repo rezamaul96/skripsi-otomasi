@@ -75,7 +75,15 @@ export function runComplianceChecks(project) {
         const matches = blk.text.matchAll(/\[@ref:([^:\]]+)/g);
         for (const m of matches) citedRefIds.add(m[1]);
       }
-      if (blk.listItems) allBodyTexts.push(...blk.listItems);
+      if (blk.listItems) {
+        for (const it of blk.listItems) {
+          if (typeof it === 'string') allBodyTexts.push(it);
+          else {
+            if (it?.text) allBodyTexts.push(it.text);
+            if (it?.detail) allBodyTexts.push(it.detail);
+          }
+        }
+      }
       if (blk.figureData?.source) allBodyTexts.push(blk.figureData.source);
     });
   };

@@ -262,29 +262,81 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
           </div>
           <textarea data-blk-text="${blk.id}" rows="4" placeholder="Tempel teks kutipan langsung di sini..." class="w-full text-sm leading-relaxed text-slate-700 border-l-4 border-indigo-300 pl-3 outline-none resize-y">${esc(blk.text || '')}</textarea>`;
       } else if (blk.type === 'list') {
-        const itemsText = (blk.listItems || []).join('\n');
+        const listStyle = blk.listStyle || 'ordered';
+        const startNum = Math.max(1, Number(blk.listStart) || 1);
+        const rawItems = Array.isArray(blk.listItems) && blk.listItems.length ? blk.listItems : [{ text: '', detail: '' }];
+        const normItems = rawItems.map((it) =>
+          typeof it === 'string' ? { text: it, detail: '', showDetail: false } : { text: it?.text || '', detail: it?.detail || '', showDetail: Boolean(it?.showDetail || (it?.detail && it.detail.trim())) }
+        );
+        const getMarker = (i) => {
+          if (listStyle === 'unordered') return '•';
+          if (listStyle === 'alpha') return `${String.fromCharCode(97 + ((startNum - 1 + i) % 26))}.`;
+          return `${startNum + i}.`;
+        };
+        const itemsHtml = normItems
+          .map((item, i) => {
+            const hasDetail = item.showDetail || (item.detail && item.detail.trim().length > 0);
+            return `
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+                <div class="flex items-start gap-2">
+                  <span class="mt-1.5 w-7 text-xs font-bold text-indigo-700 text-right shrink-0 select-none">${esc(getMarker(i))}</span>
+                  <input type="text" data-list-item-text="${blk.id}:${i}" value="${esc(item.text)}" placeholder="Tulis poin ${i + 1} di sini..." class="flex-1 px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="button" data-list-toggle-detail="${blk.id}:${i}" class="px-2 py-1.5 text-[11px] font-medium rounded-lg shrink-0 ${hasDetail ? 'bg-indigo-100 text-indigo-700' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}" title="Tambah / sembunyikan paragraf penjelas di bawah poin ini">
+                    ${hasDetail ? '− Penjelasan' : '+ Penjelasan'}
+                  </button>
+                  <button type="button" data-list-del-item="${blk.id}:${i}" ${normItems.length <= 1 ? 'disabled' : ''} class="p-1.5 text-slate-400 hover:text-rose-600 disabled:opacity-30" title="Hapus poin ini">×</button>
+                </div>
+                ${
+                  hasDetail
+                    ? `<div class="pl-9">
+                        <textarea data-list-item-detail="${blk.id}:${i}" rows="3" placeholder="Ketik paragraf penjelas untuk poin ${esc(getMarker(i))} di sini (tekan Enter untuk paragraf penjelas baru tanpa membuat nomor baru)..." class="w-full px-2.5 py-1.5 text-xs leading-relaxed bg-white border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 resize-y">${esc(item.detail)}</textarea>
+                      </div>`
+                    : ''
+                }
+              </div>`;
+          })
+          .join('');
         body = `
-          <div class="flex items-center gap-3 mb-2">
-            <label class="text-xs font-medium text-slate-600">Gaya Daftar:</label>
-            <select data-blk-liststyle="${blk.id}" class="text-xs border border-slate-300 rounded-lg px-2 py-1">
-              <option value="ordered" ${blk.listStyle !== 'unordered' ? 'selected' : ''}>Bernomor (1, 2, 3)</option>
-              <option value="unordered" ${blk.listStyle === 'unordered' ? 'selected' : ''}>Poin (•)</option>
-            </select>
-            <span class="text-[11px] text-slate-400">Satu baris = satu poin</span>
-          </div>
-          <textarea data-blk-listitems="${blk.id}" rows="4" placeholder="Poin pertama&#10;Poin kedua&#10;Poin ketiga" class="w-full text-sm leading-relaxed text-slate-800 outline-none resize-y">${esc(itemsText)}</textarea>`;
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <label class="text-xs font-medium text-slate-600">Gaya Daftar:</label>
+              <select data-blk-liststyle="${blk.id}" class="text-xs border border-slate-300 rounded-lg px-2 py-1">
+                <option value="ordered" ${listStyle === 'ordered' ? 'selected' : ''}>Bernomor (1, 2, 3)</option>
+                <option value="alpha" ${listStyle === 'alpha' ? 'selected' : ''}>Huruf (a, b, c)</option>
+                <option value="unordered" ${listStyle === 'unordered' ? 'selected' : ''}>Poin (•)</option>
+              </select>
+              ${
+                listStyle === 'ordered'
+                  ? `<label class="text-xs text-slate-500 flex items-center gap-1">Mulai: <input type="number" min="1" max="99" data-blk-liststart="${blk.id}" value="${startNum}" class="w-14 px-1.5 py-0.5 text-xs border border-slate-300 rounded-lg" /></label>`
+                  : ''
+              }
+              <span class="text-[11px] text-slate-400">Klik <strong>+ Penjelasan</strong> untuk paragraf di bawah tiap nomor</span>
+            </div>
+            <div class="space-y-2">${itemsHtml}</div>
+            <button type="button" data-list-add-item="${blk.id}" class="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg">+ Tambah Poin (${esc(getMarker(normItems.length))})</button>
+          </div>`;
       } else if (blk.type === 'table') {
         const td = blk.tableData || { caption: '', headers: ['Kolom 1', 'Kolom 2'], rows: [['', '']] };
         const label = docIndex.xrefMap[blk.id] || 'Tabel';
+        const colCount = (td.headers || []).length;
+        const rowCount = (td.rows || []).length;
         const headerCells = (td.headers || [])
-          .map((h, ci) => `<th class="p-1 border border-slate-200 bg-slate-50"><input type="text" data-tbl-id="${blk.id}" data-tbl-h="${ci}" value="${esc(h)}" class="w-full text-xs font-semibold text-center bg-transparent outline-none" /></th>`)
+          .map(
+            (h, ci) =>
+              `<th class="p-1 border border-slate-200 bg-slate-50">
+                <div class="flex items-center gap-1">
+                  <input type="text" data-tbl-id="${blk.id}" data-tbl-h="${ci}" value="${esc(h)}" class="w-full text-xs font-semibold text-center bg-transparent outline-none" />
+                  <button type="button" data-tbl-delcol="${blk.id}:${ci}" ${colCount <= 1 ? 'disabled' : ''} class="px-1 text-[11px] font-bold text-slate-400 hover:text-rose-600 disabled:opacity-25 shrink-0" title="Hapus kolom ini">×</button>
+                </div>
+              </th>`
+          )
           .join('');
         const bodyRows = (td.rows || [])
           .map(
             (r, ri) =>
               `<tr>${r
                 .map((c, ci) => `<td class="p-1 border border-slate-200"><input type="text" data-tbl-id="${blk.id}" data-tbl-r="${ri}" data-tbl-c="${ci}" value="${esc(c)}" class="w-full text-xs bg-transparent outline-none" /></td>`)
-                .join('')}<td class="w-7 text-center"><button type="button" data-tbl-delrow="${blk.id}:${ri}" class="text-slate-400 hover:text-rose-500 text-xs">×</button></td></tr>`
+                .join('')}<td class="w-8 text-center border border-slate-200 bg-slate-50/60"><button type="button" data-tbl-delrow="${blk.id}:${ri}" ${rowCount <= 1 ? 'disabled' : ''} class="text-slate-400 hover:text-rose-600 disabled:opacity-25 text-xs font-bold px-1" title="Hapus baris ini">×</button></td></tr>`
           )
           .join('');
         body = `
@@ -294,11 +346,13 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
               <input type="text" data-tbl-caption="${blk.id}" value="${esc(td.caption || '')}" placeholder="Judul Tabel (di atas tabel, tanpa titik di akhir)" class="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div class="overflow-x-auto">
-              <table class="w-full border-collapse">${headerCells ? `<thead><tr>${headerCells}<th class="w-7"></th></tr></thead>` : ''}<tbody>${bodyRows}</tbody></table>
+              <table class="w-full border-collapse">${headerCells ? `<thead><tr>${headerCells}<th class="w-8 text-[10px] text-slate-400 font-normal border border-slate-200 bg-slate-50">Hapus</th></tr></thead>` : ''}<tbody>${bodyRows}</tbody></table>
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" data-tbl-addrow="${blk.id}" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg">+ Baris</button>
+              <button type="button" data-tbl-delrow-last="${blk.id}" ${rowCount <= 1 ? 'disabled' : ''} class="px-2.5 py-1 text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-35 rounded-lg">− Hapus Baris</button>
               <button type="button" data-tbl-addcol="${blk.id}" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg">+ Kolom</button>
+              <button type="button" data-tbl-delcol-last="${blk.id}" ${colCount <= 1 ? 'disabled' : ''} class="px-2.5 py-1 text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-35 rounded-lg">− Hapus Kolom</button>
               <button type="button" data-tbl-paste="${blk.id}" class="px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg">Paste dari Excel/Sheets</button>
             </div>
           </div>`;

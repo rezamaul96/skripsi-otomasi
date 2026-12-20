@@ -96,6 +96,12 @@ body {
   min-width: 0;
 }
 
+.a4-sheet p.list-detail-para {
+  margin: 0 0 4pt 0.75cm;
+  text-align: justify;
+  text-indent: 0;
+}
+
 .a4-sheet p.long-quote {
   text-align: justify;
   line-height: 1.0;

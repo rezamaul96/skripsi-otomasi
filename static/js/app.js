@@ -1237,6 +1237,70 @@ function openInsertXrefModal(blockId) {
   setTimeout(() => searchIn.focus(), 20);
 }
 
+function openInsertMathModal(targetKey) {
+  openModal(`
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-bold text-slate-900">Sisipkan Rumus Matematika</h3>
+      <button type="button" id="modal-close-btn" class="text-slate-400 hover:text-slate-700 text-lg">×</button>
+    </div>
+    <div class="space-y-2.5">
+      <input type="text" id="math-modal-in" placeholder="Ketik rumus biasa (misal: 2^2, x_1 + y^2, a/b, sqrt(x))" class="w-full px-3 py-2 text-sm font-mono border border-indigo-200 bg-indigo-50/30 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+      <div class="text-[11px] text-slate-400">Otomatis format: <code class="bg-slate-100 px-1 rounded text-slate-600">2^2</code> → 2², <code class="bg-slate-100 px-1 rounded text-slate-600">x_1</code> → x₁, <code class="bg-slate-100 px-1 rounded text-slate-600">a/b</code> → pecahan, <code class="bg-slate-100 px-1 rounded text-slate-600">sqrt(x)</code> → √x</div>
+      <div id="math-modal-preview" class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center min-h-[52px] flex items-center justify-center text-xs text-slate-400">Pratinjau rumus muncul di sini...</div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <select id="math-modal-mode" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+          <option value="inline" selected>Sebaris dengan teks ($...$)</option>
+          <option value="block">Tengah / baris tersendiri ($$...$$)</option>
+        </select>
+        <button type="button" id="math-modal-insert" class="px-4 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">Sisipkan Rumus</button>
+      </div>
+    </div>`);
+
+  document.getElementById('modal-close-btn').onclick = closeModal;
+  const inp = document.getElementById('math-modal-in');
+  const prev = document.getElementById('math-modal-preview');
+  const modeSel = document.getElementById('math-modal-mode');
+  const btnInsert = document.getElementById('math-modal-insert');
+
+  const updatePreview = () => {
+    const raw = inp.value.trim();
+    const latex = plainMathToLatex(raw);
+    if (!latex) {
+      prev.innerHTML = '<span class="text-xs text-slate-400">Pratinjau rumus muncul di sini...</span>';
+      return;
+    }
+    if (window.katex) {
+      try {
+        prev.innerHTML = window.katex.renderToString(latex, {
+          throwOnError: false,
+          displayMode: modeSel.value === 'block',
+        });
+        return;
+      } catch (_) {}
+    }
+    prev.textContent = raw;
+  };
+
+  inp.oninput = updatePreview;
+  modeSel.onchange = updatePreview;
+
+  const doInsert = () => {
+    const raw = inp.value.trim();
+    if (!raw) return;
+    const token = modeSel.value === 'block' ? `$$${raw}$$` : `$${raw}$`;
+    insertTokenAtCaret(targetKey, token);
+  };
+
+  btnInsert.onclick = doInsert;
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doInsert();
+    }
+  });
+  setTimeout(() => inp.focus(), 20);
+}
+
 // ---------- EVENT BINDINGS ----------
 function bindDashboardEvents() {
   const authBtn = document.getElementById('btn-open-auth');
@@ -1667,6 +1731,9 @@ function bindWorkspaceEvents() {
     });
     document.querySelectorAll('[data-open-xref]').forEach((btn) => {
       btn.onclick = () => openInsertXrefModal(btn.dataset.openXref);
+    });
+    document.querySelectorAll('[data-open-math]').forEach((btn) => {
+      btn.onclick = () => openInsertMathModal(btn.dataset.openMath);
     });
 
     const ensureNormalizedListItems = (blk) => {

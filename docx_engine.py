@@ -692,18 +692,32 @@ class DocxBuilder:
 
     def render_rich_runs(self, text: str, size_pt=None, base_italic=False, base_bold=False, allow_auto_italic=True):
         sz = size_pt or self.body_sz
+        # Protect math segments ($$...$$ and $...$) from auto-italicization & markdown
+        math_tokens = []
+
+        def stash_math(m):
+            idx = len(math_tokens)
+            raw = (m.group(1) if m.group(1) is not None else m.group(2)).strip()
+            math_tokens.append(raw)
+            return f"@@MATH{idx}@@"
+
+        safe_text = re.sub(r"\$\$([^$]+)\$\$|\$([^$\n]+)\$", stash_math, text or "")
         if allow_auto_italic and self.fmt.get("autoItalicForeign", True) and not base_italic:
-            text = auto_italicize_foreign(text, self.fmt.get("customForeignTerms"))
-        resolved = self.resolve_inline_tokens(text)
-        # Parse **bold** and *italic*
-        token_re = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*)")
+            safe_text = auto_italicize_foreign(safe_text, self.fmt.get("customForeignTerms"))
+        resolved = self.resolve_inline_tokens(safe_text)
+        # Parse **bold**, *italic*, and @@MATHn@@
+        token_re = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|@@MATH\d+@@)")
         pos = 0
         out = []
         for m in token_re.finditer(resolved):
             if m.start() > pos:
                 out.append(xml_run(resolved[pos : m.start()], self.font, sz, base_bold, base_italic))
             tok = m.group(1)
-            if tok.startswith("**") and tok.endswith("**"):
+            if tok.startswith("@@MATH") and tok.endswith("@@"):
+                m_idx = int(tok[6:-2])
+                if 0 <= m_idx < len(math_tokens):
+                    out.append(render_equation_runs(math_tokens[m_idx], sz))
+            elif tok.startswith("**") and tok.endswith("**"):
                 out.append(xml_run(tok[2:-2], self.font, sz, True, base_italic))
             elif tok.startswith("*") and tok.endswith("*"):
                 out.append(xml_run(tok[1:-1], self.font, sz, base_bold, True))

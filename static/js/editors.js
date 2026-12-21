@@ -248,6 +248,9 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
             <button type="button" data-open-xref="${blk.id}" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded" title="Sisipkan rujukan di posisi kursor aktif">
               <i data-lucide="link-2" class="w-3 h-3"></i> Rujuk Tabel/Gambar (${docIndex.tables.length + docIndex.figures.length})
             </button>
+            <button type="button" data-open-math="${blk.id}" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 rounded" title="Sisipkan rumus matematika (misal: 2^2 → 2²)">
+              <i data-lucide="sigma" class="w-3 h-3"></i> Rumus
+            </button>
             <span class="ml-auto text-[11px] text-slate-400">${project.format?.autoItalicForeign !== false ? 'Auto-Italic Asing & ' : ''}Smart Paste aktif</span>
           </div>
           <textarea data-blk-text="${blk.id}" rows="5" placeholder="Ketik atau paste (Ctrl+V) paragraf dari Word/Docs/PDF di sini—format otomatis dirapikan..." class="w-full text-sm leading-relaxed text-slate-800 outline-none resize-y">${esc(blk.text || '')}</textarea>`;
@@ -298,6 +301,9 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
                           </button>
                           <button type="button" data-open-xref="list-detail:${blk.id}:${i}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded">
                             <i data-lucide="link-2" class="w-3 h-3"></i> Rujuk Tabel/Gambar (${docIndex.tables.length + docIndex.figures.length})
+                          </button>
+                          <button type="button" data-open-math="list-detail:${blk.id}:${i}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 rounded" title="Sisipkan rumus matematika (misal: 2^2 → 2²)">
+                            <i data-lucide="sigma" class="w-3 h-3"></i> Rumus
                           </button>
                         </div>
                         <textarea data-list-item-detail="${blk.id}:${i}" rows="3" placeholder="Ketik paragraf penjelas untuk poin ${esc(getMarker(i))} di sini (tekan Enter untuk paragraf penjelas baru tanpa membuat nomor baru)..." class="w-full px-2.5 py-1.5 text-xs leading-relaxed bg-white border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 resize-y">${esc(item.detail)}</textarea>
@@ -378,6 +384,9 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
                       </button>
                       <button type="button" data-open-xref="tbl-note:${blk.id}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded">
                         <i data-lucide="link-2" class="w-3 h-3"></i> Rujuk Tabel/Gambar (${docIndex.tables.length + docIndex.figures.length})
+                      </button>
+                      <button type="button" data-open-math="tbl-note:${blk.id}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 rounded" title="Sisipkan rumus matematika (misal: 2^2 → 2²)">
+                        <i data-lucide="sigma" class="w-3 h-3"></i> Rumus
                       </button>
                     </div>
                     <textarea data-tbl-note="${blk.id}" rows="3" placeholder="Ketik penjelasan / sumber tabel di bawah tabel ini..." class="w-full px-2.5 py-1.5 text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 resize-y">${esc(td.note || '')}</textarea>

@@ -76,7 +76,15 @@ function toRomanLower(num) {
 
 function renderRichHtml(text, xrefMap, refMap, citedSeen, autoItalic = true, customForeign = []) {
   if (!text) return '';
-  let processed = autoItalic ? autoItalicizeForeign(text, customForeign) : text;
+  // Protect math tokens ($$...$$ and $...$) before auto-italic and markdown parsing
+  const mathTokens = [];
+  let safeText = text.replace(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g, (_, blkMath, inlMath) => {
+    const idx = mathTokens.length;
+    mathTokens.push({ raw: (blkMath ?? inlMath).trim(), displayMode: Boolean(blkMath) });
+    return `@@MATH${idx}@@`;
+  });
+
+  let processed = autoItalic ? autoItalicizeForeign(safeText, customForeign) : safeText;
   processed = processed.replace(/\[@xref:([^\]]+)\]/g, (_, id) => xrefMap[id] || '[Rujukan]');
 
   // Merge adjacent parenthetical citations: [@ref:a|parenthetical] [@ref:b|parenthetical] -> (A, 2022; B, 2024) sorted A-Z (UPI hlm. 37)
@@ -109,6 +117,20 @@ function renderRichHtml(text, xrefMap, refMap, citedSeen, autoItalic = true, cus
   let html = esc(processed);
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  if (mathTokens.length) {
+    html = html.replace(/@@MATH(\d+)@@/g, (_, idxStr) => {
+      const mt = mathTokens[Number(idxStr)];
+      if (!mt) return '';
+      const latex = plainMathToLatex(mt.raw);
+      let rendered = `<em>${esc(mt.raw)}</em>`;
+      if (window.katex && latex) {
+        try {
+          rendered = window.katex.renderToString(latex, { throwOnError: false, displayMode: mt.displayMode });
+        } catch (_) {}
+      }
+      return mt.displayMode ? `<span style="display:block;text-align:center;margin:6pt 0">${rendered}</span>` : rendered;
+    });
+  }
   return html;
 }
 

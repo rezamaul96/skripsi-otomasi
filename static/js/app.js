@@ -1008,21 +1008,16 @@ function openInsertCitationModal(blockId, targetField = 'text') {
     showToast('Daftar Pustaka masih kosong. Tambahkan referensi di tab Referensi dulu.', 'warning');
     return;
   }
-  const items = refs
-    .map(
-      (r) => `
-      <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-        <div class="text-xs text-slate-700 line-clamp-2" style="font-family:'Times New Roman',serif">${formatApaUpiHtml(r)}</div>
-        <button type="button" data-pick-cite="${r.id}" class="px-3 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg shrink-0">Sisipkan</button>
-      </div>`
-    )
-    .join('');
 
   const isFigSource = targetField === 'figureSource';
   openModal(`
     <div class="flex items-center justify-between">
       <h3 class="text-sm font-bold text-slate-900">${isFigSource ? 'Sisipkan Sitasi ke Sumber Gambar' : 'Sisipkan Sitasi dalam Teks (APA UPI)'}</h3>
-      <button type="button" id="modal-close-btn" class="text-slate-400 text-lg">×</button>
+      <button type="button" id="modal-close-btn" class="text-slate-400 hover:text-slate-700 text-lg">×</button>
+    </div>
+    <div class="relative">
+      <input type="text" id="cite-search-in" placeholder="Cari nama penulis, tahun, atau judul... (misal: A)" class="w-full px-3 py-2 text-xs border border-indigo-200 bg-indigo-50/40 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+      <span id="cite-search-count" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">${refs.length} referensi</span>
     </div>
     <div class="grid grid-cols-2 gap-2 text-xs">
       <select id="cite-style-sel" class="px-2.5 py-1.5 border border-slate-300 rounded-lg">
@@ -1031,67 +1026,169 @@ function openInsertCitationModal(blockId, targetField = 'text') {
       </select>
       <input type="text" id="cite-page-in" placeholder="Nomor halaman (opsional, misal: 45)" class="px-2.5 py-1.5 border border-slate-300 rounded-lg" />
     </div>
-    <div class="space-y-2 max-h-64 overflow-y-auto">${items}</div>`);
+    <div id="cite-list-box" class="space-y-2 max-h-64 overflow-y-auto"></div>`);
 
   document.getElementById('modal-close-btn').onclick = closeModal;
-  document.querySelectorAll('[data-pick-cite]').forEach((btn) => {
-    btn.onclick = () => {
-      const style = document.getElementById('cite-style-sel').value;
-      const page = document.getElementById('cite-page-in').value.trim();
-      const refObj = (state.project.references || []).find((r) => r.id === btn.dataset.pickCite);
-      const cleanCite = formatInTextCitation(refObj, { style, page });
+  const searchIn = document.getElementById('cite-search-in');
+  const countEl = document.getElementById('cite-search-count');
+  const listBox = document.getElementById('cite-list-box');
 
-      if (isFigSource) {
-        const blocks = getActiveBlocksArray();
-        const blk = (blocks || []).find((b) => b.id === blockId);
-        if (blk && blk.figureData) {
-          const cur = (blk.figureData.source || '').trim();
-          blk.figureData.source = cur ? `${cur}; ${cleanCite}` : cleanCite;
-          const inp = document.querySelector(`[data-fig-source="${blockId}"]`);
-          if (inp) inp.value = blk.figureData.source;
-          closeModal();
-          scheduleSave();
-        }
-        return;
+  const getAuthorNames = (r) =>
+    (r.authors || []).map((a) => `${a.lastName || ''} ${a.firstName || ''}`.trim().toLowerCase()).filter(Boolean);
+
+  const renderFilteredCitations = (query = '') => {
+    const q = query.trim().toLowerCase();
+    let filtered = refs;
+    if (q) {
+      const scored = [];
+      for (const r of refs) {
+        const authors = getAuthorNames(r);
+        const firstAuthor = authors[0] || '';
+        const yearStr = String(r.year || '').toLowerCase();
+        const titleStr = (r.title || '').toLowerCase();
+        const journalStr = (r.journal || r.publisher || '').toLowerCase();
+        const fullHaystack = `${authors.join(' ')} ${yearStr} ${titleStr} ${journalStr}`;
+
+        // Prioritize author starting with query (e.g. typing "A" immediately surfaces AL-Najjar, Anam, etc.)
+        let score = 0;
+        if (firstAuthor.startsWith(q)) score = 4;
+        else if (authors.some((a) => a.startsWith(q) || a.split(/\s+/).some((w) => w.startsWith(q)))) score = 3;
+        else if (yearStr.startsWith(q) || titleStr.startsWith(q)) score = 2;
+        else if (q.length >= 2 && fullHaystack.includes(q)) score = 1;
+        else if (q.length === 1 && titleStr.split(/\s+/).some((w) => w.startsWith(q))) score = 1;
+
+        if (score > 0) scored.push({ r, score });
       }
+      scored.sort((a, b) => b.score - a.score);
+      filtered = scored.map((x) => x.r);
+    }
 
-      insertTokenAtCaret(blockId, cleanCite, { isParentheticalCitation: style === 'parenthetical' });
-    };
-  });
+    countEl.textContent = q ? `${filtered.length} / ${refs.length}` : `${refs.length} referensi`;
+    listBox.innerHTML = filtered.length
+      ? filtered
+          .map(
+            (r) => `
+            <div class="p-2.5 bg-slate-50 hover:bg-indigo-50/60 rounded-xl border border-slate-200 flex items-center justify-between gap-2 transition">
+              <div class="text-xs text-slate-700 line-clamp-2" style="font-family:'Times New Roman',serif">${formatApaUpiHtml(r)}</div>
+              <button type="button" data-pick-cite="${r.id}" class="px-3 py-1 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shrink-0">Sisipkan</button>
+            </div>`
+          )
+          .join('')
+      : `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">Tidak ada referensi yang cocok dengan "<strong>${esc(query)}</strong>".</div>`;
+
+    listBox.querySelectorAll('[data-pick-cite]').forEach((btn) => {
+      btn.onclick = () => {
+        const style = document.getElementById('cite-style-sel').value;
+        const page = document.getElementById('cite-page-in').value.trim();
+        const refObj = (state.project.references || []).find((r) => r.id === btn.dataset.pickCite);
+        const cleanCite = formatInTextCitation(refObj, { style, page });
+
+        if (isFigSource) {
+          const blocks = getActiveBlocksArray();
+          const blk = (blocks || []).find((b) => b.id === blockId);
+          if (blk && blk.figureData) {
+            const cur = (blk.figureData.source || '').trim();
+            blk.figureData.source = cur ? `${cur}; ${cleanCite}` : cleanCite;
+            const inp = document.querySelector(`[data-fig-source="${blockId}"]`);
+            if (inp) inp.value = blk.figureData.source;
+            closeModal();
+            scheduleSave();
+          }
+          return;
+        }
+
+        insertTokenAtCaret(blockId, cleanCite, { isParentheticalCitation: style === 'parenthetical' });
+      };
+    });
+  };
+
+  renderFilteredCitations('');
+  searchIn.oninput = () => renderFilteredCitations(searchIn.value);
+  setTimeout(() => searchIn.focus(), 20);
 }
 
 function openInsertXrefModal(blockId) {
   const idx = computeDocumentIndex(state.project);
-  const all = [...idx.tables, ...idx.figures];
+  const all = [
+    ...idx.tables.map((it) => ({ ...it, kind: 'table' })),
+    ...idx.figures.map((it) => ({ ...it, kind: 'figure' })),
+  ];
   if (!all.length) {
     showToast('Belum ada Tabel atau Gambar di dokumen untuk dirujuk.', 'warning');
     return;
   }
-  const items = all
-    .map(
-      (it) => `
-      <button type="button" data-pick-xref="${it.blockId}" class="w-full text-left p-2.5 bg-slate-50 hover:bg-indigo-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
-        <span><strong>${esc(it.label)}</strong> — ${esc(it.caption)}</span>
-        <span class="text-indigo-600 font-semibold">Pilih</span>
-      </button>`
-    )
-    .join('');
 
   openModal(`
     <div class="flex items-center justify-between">
       <h3 class="text-sm font-bold text-slate-900">Sisipkan Rujukan Tabel / Gambar Otomatis</h3>
-      <button type="button" id="modal-close-btn" class="text-slate-400 text-lg">×</button>
+      <button type="button" id="modal-close-btn" class="text-slate-400 hover:text-slate-700 text-lg">×</button>
     </div>
-    <p class="text-xs text-slate-500">Nomor rujukan akan otomatis ikut berubah jika urutan tabel/gambar bergeser.</p>
-    <div class="space-y-2 max-h-64 overflow-y-auto">${items}</div>`);
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative flex-1 min-w-[180px]">
+        <input type="text" id="xref-search-in" placeholder="Cari nomor atau judul (misal: 1.2, Tabel, atau Gambar)..." class="w-full px-3 py-2 text-xs border border-indigo-200 bg-indigo-50/40 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+        <span id="xref-search-count" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">${all.length} item</span>
+      </div>
+      <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+        <button type="button" data-xref-filter="all" class="px-2 py-1 rounded-md font-semibold bg-indigo-600 text-white">Semua</button>
+        <button type="button" data-xref-filter="table" class="px-2 py-1 rounded-md font-semibold text-slate-600">Tabel</button>
+        <button type="button" data-xref-filter="figure" class="px-2 py-1 rounded-md font-semibold text-slate-600">Gambar</button>
+      </div>
+    </div>
+    <div id="xref-list-box" class="space-y-2 max-h-64 overflow-y-auto"></div>`);
 
   document.getElementById('modal-close-btn').onclick = closeModal;
-  document.querySelectorAll('[data-pick-xref]').forEach((btn) => {
+  const searchIn = document.getElementById('xref-search-in');
+  const countEl = document.getElementById('xref-search-count');
+  const listBox = document.getElementById('xref-list-box');
+  let activeKind = 'all';
+
+  const renderFilteredXrefs = () => {
+    const q = searchIn.value.trim().toLowerCase();
+    const filtered = all.filter((it) => {
+      if (activeKind !== 'all' && it.kind !== activeKind) return false;
+      if (!q) return true;
+      const lbl = (it.label || '').toLowerCase();
+      const cap = (it.caption || '').toLowerCase();
+      return lbl.includes(q) || cap.includes(q);
+    });
+
+    countEl.textContent = q || activeKind !== 'all' ? `${filtered.length} / ${all.length}` : `${all.length} item`;
+    listBox.innerHTML = filtered.length
+      ? filtered
+          .map(
+            (it) => `
+            <button type="button" data-pick-xref="${it.blockId}" class="w-full text-left p-2.5 bg-slate-50 hover:bg-indigo-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs transition">
+              <span><strong class="${it.kind === 'figure' ? 'text-emerald-700' : 'text-indigo-700'}">${esc(it.label)}</strong> — ${esc(it.caption)}</span>
+              <span class="text-indigo-600 font-semibold shrink-0">Pilih</span>
+            </button>`
+          )
+          .join('')
+      : `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">Tidak ada tabel/gambar yang cocok dengan "<strong>${esc(searchIn.value)}</strong>".</div>`;
+
+    listBox.querySelectorAll('[data-pick-xref]').forEach((btn) => {
+      btn.onclick = () => {
+        const cleanLabel = idx.xrefMap[btn.dataset.pickXref] || 'Tabel';
+        insertTokenAtCaret(blockId, cleanLabel);
+      };
+    });
+  };
+
+  document.querySelectorAll('[data-xref-filter]').forEach((btn) => {
     btn.onclick = () => {
-      const cleanLabel = idx.xrefMap[btn.dataset.pickXref] || 'Tabel';
-      insertTokenAtCaret(blockId, cleanLabel);
+      activeKind = btn.dataset.xrefFilter;
+      document.querySelectorAll('[data-xref-filter]').forEach((b) => {
+        b.className =
+          b.dataset.xrefFilter === activeKind
+            ? 'px-2 py-1 rounded-md font-semibold bg-indigo-600 text-white'
+            : 'px-2 py-1 rounded-md font-semibold text-slate-600';
+      });
+      renderFilteredXrefs();
     };
   });
+
+  renderFilteredXrefs();
+  searchIn.oninput = renderFilteredXrefs;
+  setTimeout(() => searchIn.focus(), 20);
 }
 
 // ---------- EVENT BINDINGS ----------

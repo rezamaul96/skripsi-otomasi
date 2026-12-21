@@ -10,6 +10,7 @@ import { DOCUMENT_MODES } from './presets.js';
 import { computeDocumentIndex, getSectionNumber } from './numbering.js';
 import { formatApaUpiHtml, formatInTextCitation, sortReferencesApa, toUpiTitleCase } from './citation.js';
 import { autoItalicizeForeign } from './foreignTerms.js';
+import { plainMathToLatex } from './mathHelper.js';
 
 function esc(str = '') {
   return String(str)
@@ -199,6 +200,17 @@ function buildBlockElements(blocks, chapNum, counters, xrefMap, refMap, citedSee
           </table>
         </div>`,
       });
+      if ((td.note || '').trim()) {
+        for (const nPara of td.note.trim().split(/\n+/)) {
+          if (!nPara.trim()) continue;
+          els.push({
+            kind: 'para',
+            rawHtml: renderRichHtml(nPara.trim(), xrefMap, refMap, citedSeen, autoItalic, customForeign),
+            lineHeight: bodyLine,
+            cls: 'body-para',
+          });
+        }
+      }
     } else if (blk.type === 'figure') {
       counters.fig += 1;
       const fd = blk.figureData || {};
@@ -228,7 +240,7 @@ function buildBlockElements(blocks, chapNum, counters, xrefMap, refMap, citedSee
         </div>`,
       });
     } else if (blk.type === 'equation') {
-      const latex = (blk.equationLatex || '').trim();
+      const latex = plainMathToLatex(blk.equationLatex || '');
       if (latex) {
         let eqHtml = `<em>${esc(latex)}</em>`;
         if (window.katex) {

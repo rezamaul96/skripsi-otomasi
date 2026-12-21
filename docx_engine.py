@@ -221,7 +221,7 @@ def decode_data_url(data_url: str):
         return None
 
 
-def xml_run(text, font="Times New Roman", size_pt=12, bold=False, italic=False, color="000000"):
+def xml_run(text, font="Times New Roman", size_pt=12, bold=False, italic=False, color="000000", vert_align=None):
     if not text:
         return ""
     rpr = [
@@ -234,7 +234,46 @@ def xml_run(text, font="Times New Roman", size_pt=12, bold=False, italic=False, 
         rpr.append("<w:b/>")
     if italic:
         rpr.append("<w:i/>")
+    if vert_align in ("superscript", "subscript"):
+        rpr.append(f'<w:vertAlign w:val="{vert_align}"/>')
     return f'<w:r><w:rPr>{"".join(rpr)}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
+
+
+def render_equation_runs(raw_eq: str, size_pt=12) -> str:
+    """Renders plain-text or LaTeX math (e.g. 2^2, x_1, sqrt(x), \\frac{a}{b}) into clean Word runs with real superscript/subscript."""
+    s = (raw_eq or "").strip()
+    if not s:
+        return ""
+    # Replace common LaTeX commands & plain math keywords with clean Unicode math symbols
+    s = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"(\1) / (\2)", s)
+    s = re.sub(r"\\sqrt\{([^{}]+)\}", r"√(\1)", s)
+    s = re.sub(r"\b(?:sqrt|akar)\s*\(([^()]+)\)", r"√(\1)", s, flags=re.IGNORECASE)
+    s = re.sub(r"\\bar\{([^{}]+)\}", lambda m: m.group(1) + "\u0304", s)
+    repls = [
+        ("\\times", "×"), ("\\cdot", "·"), ("\\pm", "±"), ("+-", "±"),
+        ("\\le", "≤"), ("<=", "≤"), ("\\ge", "≥"), (">=", "≥"),
+        ("\\ne", "≠"), ("!=", "≠"), ("\\to", "→"), ("->", "→"),
+        ("\\sum", "∑"), ("\\infty", "∞"),
+        ("\\alpha", "α"), ("\\beta", "β"), ("\\gamma", "γ"), ("\\delta", "δ"),
+        ("\\theta", "θ"), ("\\lambda", "λ"), ("\\mu", "μ"), ("\\sigma", "σ"), ("\\pi", "π"),
+    ]
+    for old, new in repls:
+        s = s.replace(old, new)
+
+    # Tokenize superscripts (^...) and subscripts (_...)
+    pattern = re.compile(r"(\^|\_)(?:\{([^{}]+)\}|\(([^()]+)\)|(-?[A-Za-z0-9]+))")
+    runs = []
+    pos = 0
+    for m in pattern.finditer(s):
+        if m.start() > pos:
+            runs.append(xml_run(s[pos:m.start()], "Cambria Math", size_pt, italic=True))
+        kind = "superscript" if m.group(1) == "^" else "subscript"
+        val = m.group(2) or m.group(3) or m.group(4) or ""
+        runs.append(xml_run(val, "Cambria Math", size_pt, italic=True, vert_align=kind))
+        pos = m.end()
+    if pos < len(s):
+        runs.append(xml_run(s[pos:], "Cambria Math", size_pt, italic=True))
+    return "".join(runs)
 
 
 def xml_field(instr, placeholder="", font="Times New Roman", size_pt=12, bold=False, italic=False):
@@ -835,6 +874,21 @@ class DocxBuilder:
                 out.append(xml_paragraph(cap_runs, style="Caption", jc="center", line=240, before=160, after=80, keep_next=True))
                 out.append(self.build_table_xml(td.get("headers") or [], td.get("rows") or []))
                 out.append(xml_paragraph("", line=240, after=120))
+                note = (td.get("note") or "").strip()
+                if note:
+                    for n_line in note.splitlines():
+                        n_line = n_line.strip()
+                        if not n_line:
+                            continue
+                        out.append(
+                            xml_paragraph(
+                                self.render_rich_runs(n_line),
+                                style="Normal",
+                                jc="both",
+                                line=self.body_line,
+                                first_line_twips=self.first_indent,
+                            )
+                        )
             elif btype == "figure":
                 fd = blk.get("figureData") or {}
                 fig_counter[0] += 1
@@ -867,7 +921,7 @@ class DocxBuilder:
                 if eq:
                     out.append(
                         xml_paragraph(
-                            xml_run(eq, "Cambria Math", self.body_sz, italic=True),
+                            render_equation_runs(eq, self.body_sz),
                             jc="center",
                             line=240,
                             before=120,

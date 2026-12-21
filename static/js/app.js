@@ -9,6 +9,7 @@ import {
   generateKataPengantarTemplate,
   uid,
 } from './presets.js';
+import { plainMathToLatex } from './mathHelper.js';
 import {
   deleteProject,
   deleteSnapshot,
@@ -124,12 +125,57 @@ async function removeSnapshot(snapId) {
 
 let saveTimer = null;
 
-function insertTokenAtCaret(blockId, token, { isParentheticalCitation = false } = {}) {
-  const blocks = getActiveBlocksArray();
-  const blk = (blocks || []).find((b) => b.id === blockId);
-  if (!blk) return;
-  const text = blk.text || '';
-  const caret = state.caretMap[blockId];
+function resolveTextTarget(targetKey) {
+  const blocks = getActiveBlocksArray() || [];
+  if (typeof targetKey === 'string' && targetKey.startsWith('list-detail:')) {
+    const [, bid, idxStr] = targetKey.split(':');
+    const blk = blocks.find((b) => b.id === bid);
+    const idx = Number(idxStr);
+    if (!blk || !Array.isArray(blk.listItems) || idx < 0 || idx >= blk.listItems.length) return null;
+    if (typeof blk.listItems[idx] === 'string') {
+      blk.listItems[idx] = { text: blk.listItems[idx], detail: '', showDetail: true };
+    }
+    return {
+      key: targetKey,
+      get: () => blk.listItems[idx].detail || '',
+      set: (val) => {
+        blk.listItems[idx].detail = val;
+        blk.listItems[idx].showDetail = true;
+      },
+      getEl: () => document.querySelector(`[data-list-item-detail="${bid}:${idx}"]`),
+    };
+  }
+  if (typeof targetKey === 'string' && targetKey.startsWith('tbl-note:')) {
+    const bid = targetKey.slice('tbl-note:'.length);
+    const blk = blocks.find((b) => b.id === bid);
+    if (!blk || !blk.tableData) return null;
+    return {
+      key: targetKey,
+      get: () => blk.tableData.note || '',
+      set: (val) => {
+        blk.tableData.note = val;
+        blk.tableData.showNote = true;
+      },
+      getEl: () => document.querySelector(`[data-tbl-note="${bid}"]`),
+    };
+  }
+  const blk = blocks.find((b) => b.id === targetKey);
+  if (!blk) return null;
+  return {
+    key: targetKey,
+    get: () => blk.text || '',
+    set: (val) => {
+      blk.text = val;
+    },
+    getEl: () => document.querySelector(`[data-blk-text="${targetKey}"]`),
+  };
+}
+
+function insertTokenAtCaret(targetKey, token, { isParentheticalCitation = false } = {}) {
+  const target = resolveTextTarget(targetKey);
+  if (!target) return;
+  const text = target.get();
+  const caret = state.caretMap[target.key];
   const start = caret && typeof caret.start === 'number' ? Math.min(caret.start, text.length) : text.length;
   const end = caret && typeof caret.end === 'number' ? Math.min(caret.end, text.length) : start;
 
@@ -160,13 +206,13 @@ function insertTokenAtCaret(blockId, token, { isParentheticalCitation = false } 
     nextPos = before.length + inserted.length;
   }
 
-  blk.text = nextText;
-  state.caretMap[blockId] = { start: nextPos, end: nextPos };
+  target.set(nextText);
+  state.caretMap[target.key] = { start: nextPos, end: nextPos };
 
   closeModal();
 
   // Update textarea IN-PLACE without re-rendering the workspace -> ZERO scroll jump!
-  const ta = document.querySelector(`[data-blk-text="${blockId}"]`);
+  const ta = target.getEl();
   if (ta) {
     const taScroll = ta.scrollTop;
     ta.value = nextText;
@@ -1592,15 +1638,24 @@ function bindWorkspaceEvents() {
 
     document.querySelectorAll('[data-fmt-wrap]').forEach((btn) => {
       btn.onclick = () => {
-        const ta = document.querySelector(`[data-blk-text="${btn.dataset.blkId}"]`);
+        const targetKey = btn.dataset.fmtTarget || btn.dataset.blkId;
+        const target = resolveTextTarget(targetKey);
+        if (!target) return;
+        const ta = target.getEl();
         if (!ta) return;
         const marker = btn.dataset.fmtWrap === 'bold' ? '**' : '*';
-        const s = ta.selectionStart;
-        const e = ta.selectionEnd;
+        const caret = state.caretMap[target.key];
+        const s = typeof ta.selectionStart === 'number' ? ta.selectionStart : (caret?.start ?? ta.value.length);
+        const e = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : (caret?.end ?? s);
         const sel = ta.value.slice(s, e) || 'teks';
-        ta.value = ta.value.slice(0, s) + marker + sel + marker + ta.value.slice(e);
-        const blk = blocks.find((b) => b.id === btn.dataset.blkId);
-        if (blk) { blk.text = ta.value; scheduleSave(); }
+        const nextVal = ta.value.slice(0, s) + marker + sel + marker + ta.value.slice(e);
+        const nextPos = s + marker.length + sel.length + marker.length;
+        ta.value = nextVal;
+        target.set(nextVal);
+        state.caretMap[target.key] = { start: nextPos, end: nextPos };
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(nextPos, nextPos);
+        scheduleSave();
       };
     });
 
@@ -1651,7 +1706,16 @@ function bindWorkspaceEvents() {
       };
     });
     document.querySelectorAll('[data-list-item-detail]').forEach((ta) => {
+      const targetKey = `list-detail:${ta.dataset.listItemDetail}`;
+      const saveCaret = () => {
+        state.caretMap[targetKey] = { start: ta.selectionStart, end: ta.selectionEnd };
+      };
+      ta.addEventListener('keyup', saveCaret);
+      ta.addEventListener('click', saveCaret);
+      ta.addEventListener('select', saveCaret);
+      ta.addEventListener('blur', saveCaret);
       ta.oninput = () => {
+        saveCaret();
         const [bid, idxStr] = ta.dataset.listItemDetail.split(':');
         const blk = blocks.find((b) => b.id === bid);
         if (!blk) return;
@@ -1703,8 +1767,25 @@ function bindWorkspaceEvents() {
 
     document.querySelectorAll('[data-blk-eq]').forEach((inp) => {
       inp.oninput = () => {
-        const blk = blocks.find((b) => b.id === inp.dataset.blkEq);
-        if (blk) { blk.equationLatex = inp.value; scheduleSave(); }
+        const bid = inp.dataset.blkEq;
+        const blk = blocks.find((b) => b.id === bid);
+        if (blk) {
+          blk.equationLatex = inp.value;
+          const prevBox = document.getElementById(`eq-preview-${bid}`);
+          if (prevBox) {
+            const latex = plainMathToLatex(inp.value);
+            if (latex && window.katex) {
+              try {
+                prevBox.innerHTML = window.katex.renderToString(latex, { throwOnError: false, displayMode: true });
+                prevBox.classList.remove('hidden');
+              } catch (_) {}
+            } else if (!latex) {
+              prevBox.innerHTML = '';
+              prevBox.classList.add('hidden');
+            }
+          }
+          scheduleSave();
+        }
       };
     });
 
@@ -1799,6 +1880,39 @@ function bindWorkspaceEvents() {
           scheduleSave();
           render();
           showToast('Data tabel dari Excel berhasil di-import!', 'success');
+        }
+      };
+    });
+    document.querySelectorAll('[data-tbl-toggle-note]').forEach((btn) => {
+      btn.onclick = () => {
+        const blk = blocks.find((b) => b.id === btn.dataset.tblToggleNote);
+        if (!blk || !blk.tableData) return;
+        if (blk.tableData.showNote || (blk.tableData.note && blk.tableData.note.trim())) {
+          blk.tableData.showNote = false;
+          blk.tableData.note = '';
+        } else {
+          blk.tableData.showNote = true;
+        }
+        scheduleSave();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-tbl-note]').forEach((ta) => {
+      const targetKey = `tbl-note:${ta.dataset.tblNote}`;
+      const saveCaret = () => {
+        state.caretMap[targetKey] = { start: ta.selectionStart, end: ta.selectionEnd };
+      };
+      ta.addEventListener('keyup', saveCaret);
+      ta.addEventListener('click', saveCaret);
+      ta.addEventListener('select', saveCaret);
+      ta.addEventListener('blur', saveCaret);
+      ta.oninput = () => {
+        saveCaret();
+        const blk = blocks.find((b) => b.id === ta.dataset.tblNote);
+        if (blk && blk.tableData) {
+          blk.tableData.note = ta.value;
+          blk.tableData.showNote = true;
+          scheduleSave();
         }
       };
     });

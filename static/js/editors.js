@@ -3,6 +3,7 @@
 import { DOCUMENT_MODES, UPI_FACULTIES } from './presets.js';
 import { computeDocumentIndex, countWords } from './numbering.js';
 import { REFERENCE_TYPES, formatApaUpiHtml, sortReferencesApa } from './citation.js';
+import { plainMathToLatex } from './mathHelper.js';
 
 export function esc(str = '') {
   return String(str)
@@ -288,7 +289,17 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
                 </div>
                 ${
                   hasDetail
-                    ? `<div class="pl-9">
+                    ? `<div class="pl-9 space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-1">
+                          <button type="button" data-fmt-wrap="italic" data-fmt-target="list-detail:${blk.id}:${i}" class="px-2 py-0.5 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 rounded italic" title="Cetak Miring (*kata*)">I</button>
+                          <button type="button" data-fmt-wrap="bold" data-fmt-target="list-detail:${blk.id}:${i}" class="px-2 py-0.5 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 rounded" title="Cetak Tebal (**kata**)">B</button>
+                          <button type="button" data-open-cite="list-detail:${blk.id}:${i}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded">
+                            <i data-lucide="quote" class="w-3 h-3"></i> Sisipkan Sitasi (${refs.length})
+                          </button>
+                          <button type="button" data-open-xref="list-detail:${blk.id}:${i}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded">
+                            <i data-lucide="link-2" class="w-3 h-3"></i> Rujuk Tabel/Gambar (${docIndex.tables.length + docIndex.figures.length})
+                          </button>
+                        </div>
                         <textarea data-list-item-detail="${blk.id}:${i}" rows="3" placeholder="Ketik paragraf penjelas untuk poin ${esc(getMarker(i))} di sini (tekan Enter untuk paragraf penjelas baru tanpa membuat nomor baru)..." class="w-full px-2.5 py-1.5 text-xs leading-relaxed bg-white border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 resize-y">${esc(item.detail)}</textarea>
                       </div>`
                     : ''
@@ -354,7 +365,25 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
               <button type="button" data-tbl-addcol="${blk.id}" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg">+ Kolom</button>
               <button type="button" data-tbl-delcol-last="${blk.id}" ${colCount <= 1 ? 'disabled' : ''} class="px-2.5 py-1 text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-35 rounded-lg">− Hapus Kolom</button>
               <button type="button" data-tbl-paste="${blk.id}" class="px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg">Paste dari Excel/Sheets</button>
+              <button type="button" data-tbl-toggle-note="${blk.id}" class="px-2.5 py-1 text-xs font-medium ${td.showNote || td.note ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} rounded-lg">${td.showNote || td.note ? '− Penjelasan Tabel' : '+ Penjelasan Tabel'}</button>
             </div>
+            ${
+              td.showNote || (td.note && td.note.trim())
+                ? `<div class="pt-2 border-t border-slate-100 space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <button type="button" data-fmt-wrap="italic" data-fmt-target="tbl-note:${blk.id}" class="px-2 py-0.5 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 rounded italic" title="Cetak Miring (*kata*)">I</button>
+                      <button type="button" data-fmt-wrap="bold" data-fmt-target="tbl-note:${blk.id}" class="px-2 py-0.5 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 rounded" title="Cetak Tebal (**kata**)">B</button>
+                      <button type="button" data-open-cite="tbl-note:${blk.id}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded">
+                        <i data-lucide="quote" class="w-3 h-3"></i> Sisipkan Sitasi (${refs.length})
+                      </button>
+                      <button type="button" data-open-xref="tbl-note:${blk.id}" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded">
+                        <i data-lucide="link-2" class="w-3 h-3"></i> Rujuk Tabel/Gambar (${docIndex.tables.length + docIndex.figures.length})
+                      </button>
+                    </div>
+                    <textarea data-tbl-note="${blk.id}" rows="3" placeholder="Ketik penjelasan / sumber tabel di bawah tabel ini..." class="w-full px-2.5 py-1.5 text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 resize-y">${esc(td.note || '')}</textarea>
+                  </div>`
+                : ''
+            }
           </div>`;
       } else if (blk.type === 'figure') {
         const fd = blk.figureData || { caption: '', source: '', imageDataUrl: '', widthPercent: 80 };
@@ -388,16 +417,18 @@ export function renderBlocksEditor(blocks, contextTitle, contextSubtitle, projec
             </div>
           </div>`;
       } else if (blk.type === 'equation') {
+        const latexConverted = plainMathToLatex(blk.equationLatex || '');
         let rendered = '';
-        if (window.katex && blk.equationLatex) {
+        if (window.katex && latexConverted) {
           try {
-            rendered = window.katex.renderToString(blk.equationLatex, { throwOnError: false, displayMode: true });
+            rendered = window.katex.renderToString(latexConverted, { throwOnError: false, displayMode: true });
           } catch (_) {}
         }
         body = `
           <div class="space-y-2">
-            <input type="text" data-blk-eq="${blk.id}" value="${esc(blk.equationLatex || '')}" placeholder="Ketik rumus LaTeX, misal: \\bar{x} = \\frac{\\sum x_i}{n}" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
-            ${rendered ? `<div class="p-3 bg-slate-50 rounded-lg text-center overflow-x-auto">${rendered}</div>` : ''}
+            <input type="text" data-blk-eq="${blk.id}" value="${esc(blk.equationLatex || '')}" placeholder="Ketik rumus biasa (misal: 2^2, x_1 + y^2, sqrt(x), (a+b)/n) atau LaTeX" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="text-[11px] text-slate-400">Otomatis format: <code class="bg-slate-100 px-1 rounded text-slate-600">2^2</code> → 2², <code class="bg-slate-100 px-1 rounded text-slate-600">x_1</code> → x₁, <code class="bg-slate-100 px-1 rounded text-slate-600">a/b</code> → pecahan, <code class="bg-slate-100 px-1 rounded text-slate-600">sqrt(x)</code> → √x</div>
+            <div id="eq-preview-${blk.id}" class="p-3 bg-slate-50 rounded-lg text-center overflow-x-auto ${rendered ? '' : 'hidden'}">${rendered}</div>
           </div>`;
       }
 

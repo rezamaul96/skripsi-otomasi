@@ -592,9 +592,27 @@ export function renderReferencesEditor(project, draftRef) {
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          ${['journal', 'book_chapter', 'proceedings', 'newspaper', 'thesis'].includes(rtype) ? `
+          ${['journal', 'magazine_article', 'book_chapter', 'proceedings', 'encyclopedia_article', 'newspaper', 'thesis', 'statute', 'bill', 'case', 'hearing', 'film', 'television_broadcast', 'website'].includes(rtype) ? `
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">${rtype === 'journal' ? 'Nama Jurnal' : rtype === 'thesis' ? 'Fakultas / Sekolah Pascasarjana' : rtype === 'newspaper' ? 'Nama Surat Kabar' : 'Judul Buku Induk / Prosiding'}</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${
+              rtype === 'journal'
+                ? 'Nama Jurnal'
+                : rtype === 'magazine_article'
+                ? 'Nama Majalah'
+                : rtype === 'encyclopedia_article'
+                ? 'Nama Ensiklopedia'
+                : rtype === 'thesis'
+                ? 'Fakultas / Sekolah Pascasarjana'
+                : rtype === 'newspaper'
+                ? 'Nama Surat Kabar'
+                : rtype === 'website'
+                ? 'Nama Website / Portal (opsional)'
+                : ['statute', 'bill', 'case', 'hearing'].includes(rtype)
+                ? 'Lembaga / Pengadilan / Sumber Hukum'
+                : ['film', 'television_broadcast'].includes(rtype)
+                ? 'Studio / Stasiun TV / Platform'
+                : 'Judul Buku Induk / Prosiding'
+            }</label>
             <input type="text" data-ref-field="sourceName" value="${esc(r.sourceName || '')}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
           </div>` : ''}
           ${rtype === 'thesis' ? `
@@ -606,39 +624,56 @@ export function renderReferencesEditor(project, draftRef) {
               <option value="Disertasi" ${r.thesisType === 'Disertasi' ? 'selected' : ''}>Disertasi</option>
             </select>
           </div>` : ''}
-          ${rtype === 'journal' ? `
+          ${['journal', 'magazine_article', 'statute', 'bill', 'case'].includes(rtype) ? `
           <div class="grid grid-cols-3 gap-2">
             <div><label class="block text-xs font-semibold text-slate-700 mb-1">Volume</label><input type="text" data-ref-field="volume" value="${esc(r.volume || '')}" class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl" /></div>
             <div><label class="block text-xs font-semibold text-slate-700 mb-1">Nomor</label><input type="text" data-ref-field="issue" value="${esc(r.issue || '')}" class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl" /></div>
             <div><label class="block text-xs font-semibold text-slate-700 mb-1">Halaman</label><input type="text" data-ref-field="pages" value="${esc(r.pages || '')}" placeholder="1-12" class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl" /></div>
           </div>` : ''}
-          ${['book', 'book_chapter', 'proceedings', 'government', 'thesis'].includes(rtype) ? `
+          ${['book', 'book_chapter', 'proceedings', 'encyclopedia_article', 'government', 'report', 'working_paper', 'statute', 'bill', 'hearing', 'case', 'computer_program', 'patent', 'film', 'television_broadcast', 'thesis', 'unspecified'].includes(rtype) ? `
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">${rtype === 'thesis' ? 'Nama Universitas' : 'Penerbit'}</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${
+              rtype === 'thesis'
+                ? 'Nama Universitas'
+                : rtype === 'computer_program'
+                ? 'Pengembang / Penerbit'
+                : rtype === 'patent'
+                ? 'Kantor Paten / Instansi'
+                : 'Penerbit / Instansi'
+            }</label>
             <input type="text" data-ref-field="publisher" value="${esc(r.publisher || '')}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-          </div>
+          </div>` : ''}
+          ${['book', 'book_chapter', 'proceedings', 'encyclopedia_article', 'government', 'report', 'working_paper', 'statute', 'bill', 'hearing', 'case', 'thesis'].includes(rtype) ? `
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Kota Penerbit</label>
             <input type="text" data-ref-field="city" value="${esc(r.city || '')}" placeholder="Bandung" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
           </div>` : ''}
-          ${['book_chapter', 'proceedings', 'newspaper'].includes(rtype) ? `
+          ${['book_chapter', 'proceedings', 'encyclopedia_article', 'newspaper'].includes(rtype) ? `
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Halaman</label>
             <input type="text" data-ref-field="pages" value="${esc(r.pages || '')}" placeholder="196-231" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
           </div>` : ''}
-          ${rtype === 'book' ? `
+          ${['book', 'computer_program', 'patent', 'report', 'working_paper', 'statute', 'bill', 'hearing', 'case'].includes(rtype) ? `
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Edisi (opsional)</label>
-            <input type="text" data-ref-field="edition" value="${esc(r.edition || '')}" placeholder="Edisi Kedua" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${
+              rtype === 'computer_program'
+                ? 'Versi (misal: 2.1)'
+                : rtype === 'patent'
+                ? 'Nomor Paten'
+                : ['statute', 'bill', 'hearing', 'case'].includes(rtype)
+                ? 'Nomor Peraturan / UU / Putusan'
+                : 'Edisi / Nomor Laporan (opsional)'
+            }</label>
+            <input type="text" data-ref-field="edition" value="${esc(r.edition || '')}" placeholder="${rtype === 'statute' ? 'UU No. 20 Tahun 2003' : rtype === 'computer_program' ? '3.12' : 'Edisi Kedua'}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
           </div>` : ''}
-          ${rtype === 'journal' ? `
+          ${['journal', 'proceedings', 'working_paper', 'report'].includes(rtype) ? `
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">DOI (opsional)</label>
             <input type="text" data-ref-field="doi" value="${esc(r.doi || '')}" placeholder="10.17509/..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
           </div>` : ''}
-          ${rtype === 'website' ? `
-          <div class="md:col-span-2">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">URL Lengkap</label>
+          ${['website', 'report', 'working_paper', 'statute', 'bill', 'case', 'hearing', 'computer_program', 'patent', 'film', 'television_broadcast', 'magazine_article', 'newspaper', 'encyclopedia_article', 'unspecified', 'thesis'].includes(rtype) ? `
+          <div class="${rtype === 'website' ? 'md:col-span-2' : ''}">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">URL ${rtype === 'website' ? 'Lengkap' : '(opsional)'}</label>
             <input type="text" data-ref-field="url" value="${esc(r.url || '')}" placeholder="https://..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
           </div>` : ''}
         </div>

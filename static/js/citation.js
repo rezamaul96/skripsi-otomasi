@@ -2,14 +2,26 @@
 // Supports full manual input (8 source types), DOI auto-fetch, BibTeX/RIS import, and in-text citations.
 
 export const REFERENCE_TYPES = [
-  { id: 'book', label: 'Buku' },
-  { id: 'book_chapter', label: 'Bab Buku (Book Chapter)' },
-  { id: 'journal', label: 'Artikel Jurnal' },
-  { id: 'thesis', label: 'Skripsi / Tesis / Disertasi' },
-  { id: 'proceedings', label: 'Makalah Prosiding / Seminar' },
-  { id: 'government', label: 'Publikasi Pemerintah / Lembaga' },
-  { id: 'newspaper', label: 'Artikel Surat Kabar' },
-  { id: 'website', label: 'Sumber dari Internet / Website' },
+  { id: 'bill', label: 'Bill (Rancangan Undang-Undang)' },
+  { id: 'book', label: 'Book (Buku)' },
+  { id: 'book_chapter', label: 'Book Section (Bab Buku)' },
+  { id: 'case', label: 'Case (Putusan / Kasus Hukum)' },
+  { id: 'computer_program', label: 'Computer Program (Perangkat Lunak)' },
+  { id: 'proceedings', label: 'Conference Proceedings (Prosiding Seminar)' },
+  { id: 'encyclopedia_article', label: 'Encyclopedia Article (Artikel Ensiklopedia)' },
+  { id: 'film', label: 'Film (Film / Video)' },
+  { id: 'hearing', label: 'Hearing (Sidang / Dengar Pendapat)' },
+  { id: 'journal', label: 'Journal Article (Artikel Jurnal)' },
+  { id: 'magazine_article', label: 'Magazine Article (Artikel Majalah)' },
+  { id: 'newspaper', label: 'Newspaper Article (Artikel Surat Kabar)' },
+  { id: 'patent', label: 'Patent (Paten)' },
+  { id: 'report', label: 'Report (Laporan / Publikasi Lembaga)' },
+  { id: 'statute', label: 'Statute (Undang-Undang / Peraturan)' },
+  { id: 'television_broadcast', label: 'Television Broadcast (Siaran Televisi)' },
+  { id: 'thesis', label: 'Thesis (Skripsi / Tesis / Disertasi)' },
+  { id: 'unspecified', label: 'Unspecified (Lainnya)' },
+  { id: 'website', label: 'Web Page (Halaman Web / Internet)' },
+  { id: 'working_paper', label: 'Working Paper (Kertas Kerja / Preprint)' },
 ];
 
 // Kata tugas (preposisi, konjungsi, partikel) sesuai Pedoman UPI 2024 hlm. 28 & 39-40
@@ -210,11 +222,12 @@ export function formatApaUpiSegments(ref) {
       }
       break;
     }
-    case 'journal': {
+    case 'journal':
+    case 'magazine_article': {
       push(`${title}. `);
       if (sourceName) {
         push(sourceName, true);
-        push(', ');
+        if (ref.volume || ref.pages) push(', ');
       }
       if (ref.volume) push(ref.volume, true);
       if (ref.issue) push(`(${ref.issue})`);
@@ -222,8 +235,25 @@ export function formatApaUpiSegments(ref) {
       push('.');
       if (ref.doi) {
         const doiUrl = ref.doi.startsWith('http') ? ref.doi : `https://doi.org/${ref.doi}`;
-        push(` doi: ${doiUrl}`);
+        push(` https://doi.org/${doiUrl.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')}`);
+      } else if (ref.url) {
+        push(` Diakses dari ${ref.url}`);
       }
+      break;
+    }
+    case 'encyclopedia_article': {
+      push(`${title}. `);
+      if (sourceName) {
+        push('Dalam ');
+        push(sourceName, true);
+        if (ref.volume) push(` (Vol. ${ref.volume})`);
+        if (ref.pages) push(` (hlm. ${ref.pages})`);
+        push('.');
+      }
+      if (ref.city || ref.publisher) {
+        push(` ${ref.city ? `${ref.city}: ` : ''}${ref.publisher || ''}.`);
+      }
+      if (ref.url) push(` Diakses dari ${ref.url}`);
       break;
     }
     case 'thesis': {
@@ -231,6 +261,7 @@ export function formatApaUpiSegments(ref) {
       push(`. (${ref.thesisType || 'Skripsi'}). `);
       const loc = [sourceName, ref.publisher, ref.city].filter(Boolean).join(', ');
       if (loc) push(`${loc}.`);
+      if (ref.url) push(` Diakses dari ${ref.url}`);
       break;
     }
     case 'proceedings': {
@@ -243,14 +274,63 @@ export function formatApaUpiSegments(ref) {
       if (ref.city || ref.publisher) {
         push(` ${ref.city ? `${ref.city}: ` : ''}${ref.publisher || ''}.`);
       }
+      if (ref.doi) {
+        const cleanDoi = ref.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+        push(` https://doi.org/${cleanDoi}`);
+      }
       break;
     }
-    case 'government': {
+    case 'government':
+    case 'report':
+    case 'working_paper': {
       push(title, true);
+      if (ref.edition) push(` (${ref.edition})`);
       push('.');
       if (ref.city || ref.publisher) {
         push(` ${ref.city ? `${ref.city}: ` : ''}${ref.publisher || ''}.`);
       }
+      if (ref.url) push(` Diakses dari ${ref.url}`);
+      break;
+    }
+    case 'statute':
+    case 'bill':
+    case 'hearing':
+    case 'case': {
+      push(title, true);
+      if (ref.edition) push(` (${ref.edition})`);
+      if (sourceName) push(`, ${sourceName}`);
+      if (ref.volume) push(` Vol. ${ref.volume}`);
+      if (ref.pages) push(`, hlm. ${ref.pages}`);
+      push('.');
+      if (ref.city || ref.publisher) {
+        push(` ${ref.city ? `${ref.city}: ` : ''}${ref.publisher || ''}.`);
+      }
+      if (ref.url) push(` Diakses dari ${ref.url}`);
+      break;
+    }
+    case 'computer_program': {
+      push(title, true);
+      push(ref.edition ? ` (Versi ${ref.edition}) [Perangkat Lunak].` : ' [Perangkat Lunak].');
+      if (ref.publisher) push(` ${ref.publisher}.`);
+      if (ref.url) push(` Diakses dari ${ref.url}`);
+      break;
+    }
+    case 'patent': {
+      push(title, true);
+      push(ref.edition ? ` (Paten No. ${ref.edition}).` : ' [Paten].');
+      if (ref.publisher) push(` ${ref.publisher}.`);
+      if (ref.url) push(` Diakses dari ${ref.url}`);
+      break;
+    }
+    case 'film':
+    case 'television_broadcast': {
+      const mediaTag = ref.type === 'film' ? '[Film]' : '[Siaran Televisi]';
+      push(title, true);
+      push(` ${mediaTag}.`);
+      if (sourceName || ref.publisher) {
+        push(` ${[sourceName, ref.publisher].filter(Boolean).join(', ')}.`);
+      }
+      if (ref.url) push(` Diakses dari ${ref.url}`);
       break;
     }
     case 'newspaper': {
@@ -258,17 +338,21 @@ export function formatApaUpiSegments(ref) {
       if (sourceName) push(sourceName, true);
       if (ref.pages) push(`, hlm. ${ref.pages}`);
       push('.');
+      if (ref.url) push(` Diakses dari ${ref.url}`);
       break;
     }
     case 'website': {
       push(title, true);
       push('. [Online].');
+      if (sourceName) push(` ${sourceName}.`);
       if (ref.url) push(` Diakses dari ${ref.url}`);
       break;
     }
     default: {
       push(title, true);
       push('.');
+      if (ref.publisher) push(` ${ref.publisher}.`);
+      if (ref.url) push(` Diakses dari ${ref.url}`);
     }
   }
 
@@ -433,14 +517,32 @@ export function parseRIS(risText) {
     const title = map.TI || map.T1 || '';
     if (!title) continue;
     const ty = (map.TY || 'JOUR').toUpperCase();
-    let type = 'journal';
-    if (ty === 'BOOK') type = 'book';
-    else if (ty === 'CHAP') type = 'book_chapter';
-    else if (ty === 'CONF' || ty === 'CPAPER') type = 'proceedings';
-    else if (ty === 'THES') type = 'thesis';
-    else if (ty === 'NEWS') type = 'newspaper';
-    else if (ty === 'ELEC' || ty === 'ICOMM') type = 'website';
-    else if (ty === 'RPRT' || ty === 'GOVDOC') type = 'government';
+    const risToType = {
+      BILL: 'bill',
+      BOOK: 'book',
+      CHAP: 'book_chapter',
+      CASE: 'case',
+      COMP: 'computer_program',
+      CONF: 'proceedings',
+      CPAPER: 'proceedings',
+      ENCYC: 'encyclopedia_article',
+      MPCT: 'film',
+      HEAR: 'hearing',
+      JOUR: 'journal',
+      EJOUR: 'journal',
+      MGZN: 'magazine_article',
+      NEWS: 'newspaper',
+      PAT: 'patent',
+      RPRT: 'report',
+      GOVDOC: 'report',
+      STAT: 'statute',
+      VIDEO: 'television_broadcast',
+      THES: 'thesis',
+      GEN: 'unspecified',
+      ELEC: 'website',
+      ICOMM: 'website',
+    };
+    const type = risToType[ty] || 'journal';
 
     const yearMatch = (map.PY || map.Y1 || map.DA || '').match(/\d{4}/);
     const pages = map.SP && map.EP ? `${map.SP}-${map.EP}` : (map.SP || '');
@@ -480,14 +582,28 @@ export function parseCslJson(jsonText) {
     );
     const yearParts = item.issued?.['date-parts']?.[0] || [];
     const cslType = (item.type || '').toLowerCase();
-    let type = 'journal';
-    if (cslType === 'book') type = 'book';
-    else if (cslType === 'chapter') type = 'book_chapter';
-    else if (cslType === 'paper-conference') type = 'proceedings';
-    else if (cslType === 'thesis') type = 'thesis';
-    else if (cslType === 'article-newspaper') type = 'newspaper';
-    else if (cslType === 'webpage') type = 'website';
-    else if (cslType === 'report') type = 'government';
+    const cslToType = {
+      bill: 'bill',
+      book: 'book',
+      chapter: 'book_chapter',
+      'legal_case': 'case',
+      software: 'computer_program',
+      'paper-conference': 'proceedings',
+      'entry-encyclopedia': 'encyclopedia_article',
+      motion_picture: 'film',
+      hearing: 'hearing',
+      'article-journal': 'journal',
+      'article-magazine': 'magazine_article',
+      'article-newspaper': 'newspaper',
+      patent: 'patent',
+      report: 'report',
+      legislation: 'statute',
+      broadcast: 'television_broadcast',
+      thesis: 'thesis',
+      webpage: 'website',
+      article: 'working_paper',
+    };
+    const type = cslToType[cslType] || 'unspecified';
 
     results.push({
       id: `ref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -522,14 +638,27 @@ export function parseMendeleyFile(filename, text) {
  */
 export function exportReferencesToRIS(refs = []) {
   const typeMap = {
+    bill: 'BILL',
     book: 'BOOK',
     book_chapter: 'CHAP',
-    journal: 'JOUR',
-    thesis: 'THES',
+    case: 'CASE',
+    computer_program: 'COMP',
     proceedings: 'CONF',
-    government: 'RPRT',
+    encyclopedia_article: 'ENCYC',
+    film: 'MPCT',
+    hearing: 'HEAR',
+    journal: 'JOUR',
+    magazine_article: 'MGZN',
     newspaper: 'NEWS',
+    patent: 'PAT',
+    report: 'RPRT',
+    government: 'RPRT',
+    statute: 'STAT',
+    television_broadcast: 'VIDEO',
+    thesis: 'THES',
+    unspecified: 'GEN',
     website: 'ELEC',
+    working_paper: 'RPRT',
   };
   const blocks = [];
   for (const r of refs) {

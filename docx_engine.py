@@ -470,11 +470,12 @@ def format_apa_segments(ref: dict):
         if ref.get("city") or ref.get("publisher"):
             c = f"{ref['city']}: " if ref.get("city") else ""
             push(f" {c}{ref.get('publisher', '')}.")
-    elif rtype == "journal":
+    elif rtype in ("journal", "magazine_article"):
         push(f"{title}. ")
         if source_name:
             push(source_name, True)
-            push(", ")
+            if ref.get("volume") or ref.get("pages"):
+                push(", ")
         if ref.get("volume"):
             push(str(ref["volume"]), True)
         if ref.get("issue"):
@@ -485,13 +486,32 @@ def format_apa_segments(ref: dict):
         if ref.get("doi"):
             doi = ref["doi"].strip()
             doi_url = doi if doi.startswith("http") else f"https://doi.org/{doi}"
-            push(f" doi: {doi_url}")
+            push(f" {doi_url}")
+        elif ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
+    elif rtype == "encyclopedia_article":
+        push(f"{title}. ")
+        if source_name:
+            push("Dalam ")
+            push(source_name, True)
+            if ref.get("volume"):
+                push(f" (Vol. {ref['volume']})")
+            if ref.get("pages"):
+                push(f" (hlm. {ref['pages']})")
+            push(".")
+        if ref.get("city") or ref.get("publisher"):
+            c = f"{ref['city']}: " if ref.get("city") else ""
+            push(f" {c}{ref.get('publisher', '')}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
     elif rtype == "thesis":
         push(title, True)
         push(f". ({ref.get('thesisType') or 'Skripsi'}). ")
         loc = ", ".join(x for x in [source_name, ref.get("publisher"), ref.get("city")] if x)
         if loc:
             push(f"{loc}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
     elif rtype == "proceedings":
         push(f'"{title}". ')
         ed = format_editors_inline(ref.get("editors"))
@@ -505,12 +525,59 @@ def format_apa_segments(ref: dict):
         if ref.get("city") or ref.get("publisher"):
             c = f"{ref['city']}: " if ref.get("city") else ""
             push(f" {c}{ref.get('publisher', '')}.")
-    elif rtype == "government":
+        if ref.get("doi"):
+            doi = ref["doi"].strip()
+            doi_url = doi if doi.startswith("http") else f"https://doi.org/{doi}"
+            push(f" {doi_url}")
+    elif rtype in ("government", "report", "working_paper"):
         push(title, True)
+        if ref.get("edition"):
+            push(f" ({ref['edition']})")
         push(".")
         if ref.get("city") or ref.get("publisher"):
             c = f"{ref['city']}: " if ref.get("city") else ""
             push(f" {c}{ref.get('publisher', '')}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
+    elif rtype in ("statute", "bill", "hearing", "case"):
+        push(title, True)
+        if ref.get("edition"):
+            push(f" ({ref['edition']})")
+        if source_name:
+            push(f", {source_name}")
+        if ref.get("volume"):
+            push(f" Vol. {ref['volume']}")
+        if ref.get("pages"):
+            push(f", hlm. {ref['pages']}")
+        push(".")
+        if ref.get("city") or ref.get("publisher"):
+            c = f"{ref['city']}: " if ref.get("city") else ""
+            push(f" {c}{ref.get('publisher', '')}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
+    elif rtype == "computer_program":
+        push(title, True)
+        push(f" (Versi {ref['edition']}) [Perangkat Lunak]." if ref.get("edition") else " [Perangkat Lunak].")
+        if ref.get("publisher"):
+            push(f" {ref['publisher']}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
+    elif rtype == "patent":
+        push(title, True)
+        push(f" (Paten No. {ref['edition']})." if ref.get("edition") else " [Paten].")
+        if ref.get("publisher"):
+            push(f" {ref['publisher']}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
+    elif rtype in ("film", "television_broadcast"):
+        tag = "[Film]" if rtype == "film" else "[Siaran Televisi]"
+        push(title, True)
+        push(f" {tag}.")
+        pub_part = ", ".join(x for x in [source_name, ref.get("publisher")] if x)
+        if pub_part:
+            push(f" {pub_part}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
     elif rtype == "newspaper":
         push(f'"{title}". ')
         if source_name:
@@ -518,14 +585,22 @@ def format_apa_segments(ref: dict):
         if ref.get("pages"):
             push(f", hlm. {ref['pages']}")
         push(".")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
     elif rtype == "website":
         push(title, True)
         push(". [Online].")
+        if source_name:
+            push(f" {source_name}.")
         if ref.get("url"):
             push(f" Diakses dari {ref['url']}")
     else:
         push(title, True)
         push(".")
+        if ref.get("publisher"):
+            push(f" {ref['publisher']}.")
+        if ref.get("url"):
+            push(f" Diakses dari {ref['url']}")
 
     return segs
 

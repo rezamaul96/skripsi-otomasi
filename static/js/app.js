@@ -419,6 +419,10 @@ function renderDashboard() {
                   </button>`
                 : ''
             }
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 shadow-sm" title="Upload file Microsoft Word (.docx) yang sudah ada — otomatis deteksi Bab, Sub-bab, Paragraf, Daftar, Tabel, Gambar, & Daftar Pustaka">
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i> Upload Word (.docx)
+              <input type="file" id="import-docx-input" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />
+            </label>
             <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import (.json)
               <input type="file" id="import-json-input" accept=".json" class="hidden" />
@@ -1386,6 +1390,54 @@ function bindDashboardEvents() {
       showToast('Draft dihapus.', 'info');
     };
   });
+
+  const impDocx = document.getElementById('import-docx-input');
+  if (impDocx) {
+    impDocx.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.docx')) {
+        showToast('Harap pilih file Microsoft Word (.docx).', 'warning');
+        impDocx.value = '';
+        return;
+      }
+      if (file.size > 4.4 * 1024 * 1024) {
+        showToast('Ukuran file maksimal ~4.4 MB agar bisa diproses server. Kompres gambar di Word dulu jika terlalu besar.', 'warning');
+        impDocx.value = '';
+        return;
+      }
+      showToast('Membaca struktur Word (.docx): Bab, Tabel, Gambar, Paragraf...', 'info');
+      try {
+        const res = await fetch('/api/import-docx', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'X-Filename': encodeURIComponent(file.name),
+          },
+          body: file,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.project) {
+          throw new Error(data.error || `Server error (${res.status})`);
+        }
+        const proj = data.project;
+        const s = data.summary || {};
+        await persistProject(proj);
+        state.projects = await loadAllProjects();
+        state.project = proj;
+        state.activeNav = proj.chapters?.[0]?.sections?.[0]?.id || proj.chapters?.[0]?.id || 'identity';
+        state.view = 'workspace';
+        render();
+        showToast(
+          `✓ Import Word berhasil! Terdeteksi: ${s.chapters || 0} Bab, ${s.sections || 0} Sub-bab, ${s.paragraphs || 0} Paragraf, ${s.lists || 0} Daftar, ${s.tables || 0} Tabel, ${s.figures || 0} Gambar, ${s.references || 0} Referensi.`,
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message || 'Gagal membaca file .docx', 'error');
+      }
+      impDocx.value = '';
+    };
+  }
 
   const imp = document.getElementById('import-json-input');
   if (imp) {

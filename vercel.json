@@ -2,6 +2,7 @@
   "version": 2,
   "rewrites": [
     { "source": "/api/export-docx", "destination": "/api/export-docx.py" },
+    { "source": "/api/import-docx", "destination": "/api/import-docx.py" },
     { "source": "/api/doi", "destination": "/api/doi.py" },
     { "source": "/api/config", "destination": "/api/config.py" },
     { "source": "/api/health", "destination": "/api/health.py" },
@@ -13,7 +14,7 @@
   "functions": {
     "api/*.py": {
       "maxDuration": 30,
-      "includeFiles": "{docx_engine.py,static/assets/logo-upi.png}"
+      "includeFiles": "{docx_engine.py,docx_importer.py,static/assets/logo-upi.png}"
     }
   }
 }

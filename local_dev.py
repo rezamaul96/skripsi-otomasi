@@ -15,6 +15,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from docx_engine import build_docx_bytes
+from docx_importer import parse_docx_to_project
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(ROOT_DIR, "static")
@@ -135,6 +136,17 @@ class SkripsiHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/import-docx":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0:
+                    return self._send_json(400, {"ok": False, "error": "File .docx kosong."})
+                raw = self.rfile.read(length)
+                filename = urllib.parse.unquote(self.headers.get("X-Filename") or "Dokumen.docx")
+                result = parse_docx_to_project(raw, filename=filename)
+                return self._send_json(200, result)
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "error": f"Gagal membaca file .docx: {e}"})
         if parsed.path == "/api/export-docx":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
